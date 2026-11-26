@@ -1,0 +1,32 @@
+import Qutrit
+
+#print axioms Qutrit.realReduction
+#print axioms Qutrit.contractionNeedsSymmetry
+#print axioms Qutrit.paddingTrue
+#print axioms Qutrit.paddingInverse
+#print axioms Qutrit.paddingCanonical
+#print axioms Qutrit.schurReconstruction
+#print axioms Qutrit.orthogonalTable
+#print axioms Qutrit.projectorFromTable
+#print axioms Qutrit.projectorSquares
+#print axioms Qutrit.projectorTrace
+#print axioms Qutrit.pptTable
+#print axioms Qutrit.pptInvariance
+#print axioms Qutrit.ieqSound
+#print axioms Qutrit.conjugationExpansion
+#print axioms Qutrit.form3Symmetric
+#print axioms Qutrit.realQutritBlock
+#print axioms Qutrit.realSkewZero
+#print axioms Qutrit.skewCounterexample
+#print axioms Qutrit.realPrimalMatrix
+#print axioms Qutrit.tightRaysAndReserve
+#print axioms Qutrit.tightRowsFromFactors
+#print axioms Qutrit.tightPrimalMatrix
+#print axioms Qutrit.schurSquare
+#print axioms Qutrit.paddingTrueFraction
+#print axioms Qutrit.paddedCanonicalRoot
+#print axioms Qutrit.projectorEntries
+#print axioms Qutrit.projectorIdempotence
+#print axioms Qutrit.realPrimalEntry
+#print axioms Qutrit.exactBiseparableMatrix
+#print axioms Qutrit.fourWitnessCrossings

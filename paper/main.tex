@@ -1,0 +1,308 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=26mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!65!black,citecolor=red!60!black,urlcolor=blue!65!black}
+
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\RP}{\mathbb{RP}}
+\newcommand{\CP}{\mathbb{CP}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\ket}[1]{|#1\rangle}
+\newcommand{\bra}[1]{\langle#1|}
+\newcommand{\proj}[1]{|#1\rangle\!\langle#1|}
+
+\title{\bfseries White-Noise Entanglement Thresholds, Non-Decomposable Witnesses, and Explicit Biseparable Decompositions for the Minimal Three-Qutrit GUPB}
+\author{Research Report with Exact Rational, GMP, and Lean~4 Verification}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Shi, Bai, Zhang, Zhao, and Li (\texttt{arXiv:2608.12785v1}) recently settled the existence of genuinely unextendible product bases (GUPBs) by constructing an explicit real 14-vector GUPB in $(\C^3)^{\otimes 3}$ of minimum cardinality, whose orthogonal complement yields a rank-13 state $\rho = (I_{27} - P)/13$ that is positive under partial transposition (PPT) and bound entangled across every bipartition. Because $\rho^{T_A} = \rho^{T_B} = \rho^{T_C} = \rho \succeq 0$, standard PPT-mixture semidefinite programs have zero detection power on the isotropic white-noise family $\rho_t = (1-t)\rho + t I_{27}/27$, so every detecting witness is necessarily non-decomposable across all three cuts.
+
+We establish rigorous two-sided rational bounds pinching the genuine multipartite entanglement (GME) threshold to $0.042804673218 \le t^*_{\mathrm{GME}} \le 0.042805101800$ (width $< 4.29 \times 10^{-7}$, exceeding the canonical projector witness threshold $t_{\mathrm{can}} \approx 0.00238021$ by a factor of over $17.98$), together with single-bipartition thresholds of widths $< 3.39 \times 10^{-9}$ establishing the strict hierarchy $0 = t_{\mathrm{PPT\text{-}mix}} < t_{\mathrm{can}} < t^*_{\mathrm{GME}} < t^*_B < t^*_A < t^*_C$. In particular, at $5\%$ white noise ($t = 1/20$), $\rho_{1/20}$ is explicitly biseparable (decomposed into $525$ rational biproduct pure states) while remaining PPT bound entangled across every individual bipartition. We further certify all three canonical biproduct minima $\varepsilon_X$ to $52$ decimal places, prove that each is attained on a unique projective ray with strictly positive Schur-complement curvature (rendering the canonical witness $P - \varepsilon_B I_{27}$ strictly non-optimal with a one-dimensional contact span), prove exact dimension-padding scaling laws for all $\C^{d_A} \otimes \C^{d_B} \otimes \C^{d_C}$, and give a sharp necessary and sufficient condition ($W^{T_X} = W$) for real reduction of complex biproduct minimization, refuting the unrestricted real-symmetric statement via the explicit counterexample $J_3 \otimes J_9$. Every finite certificate is independently verified in exact Python rational arithmetic, a standalone GMP C++ replay program, and a zero-\texttt{sorry} Lean~4.36.0 development.
+\end{abstract}
+
+\section{Introduction and Main Results}
+
+A \emph{genuinely unextendible product basis} (GUPB) in a tripartite Hilbert space $\mathcal{H}_A \otimes \mathcal{H}_B \otimes \mathcal{H}_C$ is a set of mutually orthogonal fully product states whose orthogonal complement contains no nonzero biproduct vector across any of the three bipartitions $A|BC$, $B|AC$, or $C|AB$~\cite{DemianowiczAugusiak2018}. Shi, Bai, Zhang, Zhao, and Li~\cite{Shi2026} recently constructed the first minimal-cardinality three-qutrit GUPB $\{\ket{a_i}\otimes\ket{b_i}\otimes\ket{c_i}\}_{i=1}^{14} \subset (\C^3)^{\otimes 3}$, given by $14$ real integer triples.
+
+Using computational index $9a + 3b + c$ ($a,b,c \in \{0,1,2\}$), write $g_i = a_i \otimes b_i \otimes c_i \in \Z^{27}$ and $n_i = g_i^T g_i$. Since $\operatorname{lcm}_{1 \le i \le 14} n_i = 2520$, the rank-14 orthogonal projector $P$ onto the GUPB span and the rank-13 bound-entangled complement state $\rho$ satisfy
+\begin{equation}\label{eq:P-rho}
+ N := 2520 P = \sum_{i=1}^{14} \frac{2520}{n_i} g_i g_i^T \in M_{27}(\Z), \qquad
+ Q := I_{27} - P, \qquad
+ \rho := \frac{Q}{13}.
+\end{equation}
+Because every $g_i$ is real product, $P^{T_X} = P$ and $\rho^{T_X} = \rho \succeq 0$ for every $X \in \{A, B, C\}$. Consider the white-noise isotropic line
+\begin{equation}\label{eq:rho-t}
+ \rho_t := (1 - t)\rho + t\frac{I_{27}}{27} = \frac{H_s}{13 + 27s}, \qquad
+ H_s := Q + s I_{27}, \qquad
+ t = \frac{27s}{13 + 27s}, \quad s = \frac{13t}{27(1-t)}.
+\end{equation}
+Since each separable cone (single-cut separable on $X$, or biseparable $\operatorname{conv}(\mathcal{S}_A \cup \mathcal{S}_B \cup \mathcal{S}_C)$) is compact and convex and contains $I_{27}/27$ in its interior, its intersection with $\{\rho_t : t \in [0,1]\}$ is a closed terminal interval $[t^*_K, 1]$ for $K \in \{\mathrm{GME}, A, B, C\}$.
+
+Notice immediately that the standard PPT-mixture relaxation~\cite{JMG2011} has \emph{zero} detection power on this segment: if $W = S + T^{T_X}$ with $S, T \succeq 0$, then $\Tr(W \rho_t) = \Tr(S\rho_t) + \Tr(T \rho_t^{T_X}) = \Tr((S+T)\rho_t) \ge 0$ for every $t \ge 0$. Thus $t_{\mathrm{PPT\text{-}mix}} = 0$, and every witness detecting entanglement of $\rho_t$ is strictly \emph{non-decomposable} across every cut.
+
+Our main results are summarized in the following five theorems.
+
+\begin{theorem}[Exact real-reduction criterion and counterexample]\label{thm:real-reduction}
+Fix a $3 \otimes 9$ bipartition $X$ and write a real symmetric matrix $W \in M_{27}(\R)$ in $9 \times 9$ blocks $W = (B_{ij})_{0 \le i,j < 3}$. For $u = x + i y \in \C^3$ ($x, y \in \R^3$), the reduced operator $M_X(u) := (\bra{u} \otimes I_9) W (\ket{u} \otimes I_9)$ satisfies
+\begin{equation}\label{eq:M-decomp}
+ M_X(x + iy) = M_X(x) + M_X(y) + i \sum_{0 \le i < j < 3} (x_i y_j - y_i x_j)(B_{ij} - B_{ji}).
+\end{equation}
+The imaginary term vanishes identically for all $x, y \in \R^3$ if and only if $W^{T_X} = W$. Under $W^{T_X} = W$, complex biproduct minimization collapses to the real projective plane:
+\begin{equation}\label{eq:real-collapse}
+ \min_{\substack{u \in \C^3,\, v \in \C^9 \\ \|u\| = \|v\| = 1}} \bra{u \otimes v} W \ket{u \otimes v}
+ = \min_{[x] \in \RP^2} \frac{\lambda_{\min}(M_X(x))}{x^T x}.
+\end{equation}
+Without the hypothesis $W^{T_X} = W$, \eqref{eq:real-collapse} fails for general real symmetric operators: let $J_m e_0 = e_1$, $J_m e_1 = -e_0$, and $J_m e_k = 0$ ($k \ge 2$); then $W = J_3 \otimes J_9$ is real symmetric with $M_X(x) = 0$ for every $x \in \R^3$, yet $\bra{z \otimes z} (J_3 \otimes J_9) \ket{z \otimes z} = -1$ for $z = (e_0 + i e_1)/\sqrt{2}$.
+\end{theorem}
+
+\begin{theorem}[52-digit canonical minima, unique contacts, and non-optimality]\label{thm:canonical}
+Let $\varepsilon_X := \min_{\|u\|=\|v\|=1} \bra{u \otimes v} P \ket{u \otimes v}$ on cut $X \in \{A|BC, B|AC, C|AB\}$ and $\varepsilon := \min_X \varepsilon_X$.
+\begin{enumerate}
+\item With $D_0 = 10^{52}$, the integers $h_X$ in Table~\ref{tab:canonical} satisfy $0 < h_X / D_0 \le \varepsilon_X \le (h_X + 1)/D_0$. In particular, $\varepsilon = \varepsilon_B$ and the canonical witness $W_{\mathrm{can}} := P - \varepsilon_B I_{27}$ detects GME for $0 \le t < t_{\mathrm{can}} = \frac{27\varepsilon_B}{14} \approx 0.002380209589712636$.
+\item On each cut $X$, the minimum $\varepsilon_X$ is attained at a \emph{unique} complex projective biproduct ray, with strictly positive Schur-complement Hessian at the minimizing chart point. All minimizing chart coordinates and eigenvalues are real algebraic; none satisfies an integer polynomial of degree $\le 5$ with height up to the bounds in Table~\ref{tab:heights}.
+\item The global contact set of $W_{\mathrm{can}}$ across all three cuts consists of a single projective ray (on $B|AC$), hence has complex linear span of dimension $1$. Moreover, $W_{\mathrm{can}}$ is strictly non-optimal: there exists a nonzero rank-one fully product projector $R$ and $\delta > 0$ such that $W_{\mathrm{can}} - \delta R$ remains nonnegative on all biproduct states across every cut while satisfying $\Tr((W_{\mathrm{can}} - \delta R)\rho) < 0$.
+\end{enumerate}
+\end{theorem}
+
+\begin{table}[t]
+\centering
+\caption{Exact $52$-digit certified brackets $h_X / 10^{52} \le \varepsilon_X \le (h_X + 1)/10^{52}$ for the three canonical bipartition minima, with Python projective triangle leaf counts and subdivision depths.}
+\label{tab:canonical}
+\small
+\begin{tabular}{@{}clrr@{}}
+\toprule
+Cut $X$ & $h_X$ (denominator $10^{52}$) & Triangle leaves & Max depth \\
+\midrule
+$A|BC$ & $12758465500009822457520353920279085764198664211585$ & $1356$ & $87$ \\
+$B|AC$ & $12341827502213668214500426845665037270344743325999$ & $1317$ & $88$ \\
+$C|AB$ & $25662934420849032001938670237850732727803323860534$ & $1566$ & $88$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Certified two-sided white-noise thresholds (outward-rounded $12$-digit decimals; exact rational endpoints in \texttt{certificates/thresholds.json}) and explicit pure-ray counts at the certified upper endpoints.}
+\label{tab:thresholds}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Threshold & Certified lower bound & Certified upper bound & Width bound & Pure rays \\
+\midrule
+Canonical ($t_{\mathrm{can}}$) & $0.002380209589$ & $0.002380209590$ & $< 2 \times 10^{-52}$ & --- \\
+GME ($t^*_{\mathrm{GME}}$) & $0.042804673218$ & $0.042805101800$ & $< 4.29 \times 10^{-7}$ & $498$ \\
+Cut $B|AC$ ($t^*_B$) & $0.087425334636$ & $0.087425338020$ & $< 3.39 \times 10^{-9}$ & $486$ \\
+Cut $A|BC$ ($t^*_A$) & $0.087911100525$ & $0.087911102655$ & $< 2.13 \times 10^{-9}$ & $461$ \\
+Cut $C|AB$ ($t^*_C$) & $0.116600256722$ & $0.116600257493$ & $< 7.71 \times 10^{-10}$ & $446$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Sharp GME and single-cut thresholds and strict hierarchy]\label{thm:thresholds}
+The white-noise thresholds of $\rho_t$ satisfy the exact rational two-sided bounds summarized in Table~\ref{tab:thresholds}. Consequently,
+\begin{equation}\label{eq:hierarchy}
+ 0 = t_{\mathrm{PPT\text{-}mix}} < t_{\mathrm{can}} < t^*_{\mathrm{GME}} < t^*_B < t^*_A < t^*_C.
+\end{equation}
+Specifically:
+\begin{enumerate}
+\item The certified GME lower bound exceeds $17.98\, t_{\mathrm{can}}$ and is proved over all complex biproduct states via a $4$-copy exact integer symmetric-extension Gram-matrix witness.
+\item At the certified GME upper endpoint $u \approx 0.042805101800$, $\rho_u$ is an exact finite rational convex combination of $498$ explicit biproduct pure states ($165$ on $A|BC$ with total trace $\approx 0.4313440$, $179$ on $B|AC$ with trace $\approx 0.4103616$, and $154$ on $C|AB$ with trace $\approx 0.1582944$).
+\item At $t = 1/20 = 0.05$, $\rho_{1/20} = \frac{19}{20(1-u)}\rho_u + \frac{1/20 - u}{1-u}\frac{I_{27}}{27}$ admits an explicit exact rational decomposition into $525$ biproduct pure states (hence is strictly biseparable) while remaining PPT bound entangled across every individual bipartition $A|BC$, $B|AC$, and $C|AB$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Exact dimension-padding scaling]\label{thm:padding}
+Let $\widetilde{\mathcal{G}}$ be the shell-padded GUPB of~\cite{Shi2026} in $\C^{d_A} \otimes \C^{d_B} \otimes \C^{d_C}$ ($d_A, d_B, d_C \ge 3$, $D = d_A d_B d_C$) with projector $\widetilde{P} = P \oplus I_{D-27}$ and complement state $\widetilde{\rho} = \rho \oplus 0_{D-27}$. Then all three canonical minima $\varepsilon_X$ are invariant under padding, and for every $D \ge 27$ and $K \in \{\mathrm{GME}, A, B, C\}$,
+\begin{equation}\label{eq:padding}
+ t_{\mathrm{can}}^{(D)} = \frac{D\varepsilon_B}{D - 13}, \qquad
+ t_K^{*(D)} = \frac{D\,t_K^{*(27)}}{27(1 - t_K^{*(27)}) + D\,t_K^{*(27)}}.
+\end{equation}
+In particular, every strict inequality in~\eqref{eq:hierarchy} and every certified bound in Table~\ref{tab:thresholds} transfers identically to all $D \ge 27$.
+\end{theorem}
+
+\section{Real Reduction and General Complex Chart Semidecision}
+
+\begin{proof}[Proof of Theorem~\ref{thm:real-reduction}]
+Expanding $M_X(x + iy) = \sum_{i,j} (x_i - iy_i)(x_j + iy_j) B_{ij}$ gives
+\[
+ M_X(x+iy) = \sum_{i,j} (x_i x_j + y_i y_j) B_{ij} + i \sum_{i,j} (x_i y_j - y_i x_j) B_{ij},
+\]
+which rearranges to~\eqref{eq:M-decomp}. Setting $x = e_i$, $y = e_j$ shows that the imaginary sum vanishes for all $x, y \in \R^3$ if and only if $B_{ij} = B_{ji}$ for all $i,j$; since $W$ is real symmetric ($B_{ji} = B_{ij}^T$), block transposition $W^{T_X}$ sends $B_{ij} \mapsto B_{ji}$, so $B_{ij} = B_{ji} \iff W^{T_X} = W$. Under $W^{T_X} = W$, for unit $u = x + iy$, $M_X(u) = \|x\|^2 M_X(\hat{x}) + \|y\|^2 M_X(\hat{y})$ is a convex combination of real symmetric contractions (omitting zero summands). By concavity of $\lambda_{\min}$ on Hermitian matrices and the Rayleigh principle, the minimum over all complex $(u,v)$ equals $\min_{[x]\in\RP^2} \lambda_{\min}(M_X(x))/\|x\|^2$, attained by a real eigenvector $v$ of a minimizing real contraction $M_X(x)$.
+
+For the counterexample, $J_m^T = -J_m$ gives $(J_3 \otimes J_9)^T = (-J_3)\otimes(-J_9) = J_3 \otimes J_9$. For any $x \in \R^3$, $x^T J_3 x = 0$, hence $M_X(x) = (x^T J_3 x) J_9 = 0$. Yet $J_m z = -i z$ for $z = (e_0 + ie_1)/\sqrt{2}$, so $\bra{z \otimes z}(J_3 \otimes J_9)\ket{z \otimes z} = (-i)(-i) = -1$. Both the abstract commutative-ring identity and the integer counterexample are proved in Lean~4 (\texttt{Qutrit.realReduction}, \texttt{Qutrit.contractionNeedsSymmetry}, \texttt{Qutrit.skewCounterexample}).
+\end{proof}
+
+\begin{remark}
+For a \emph{single-cut separable} density matrix $\sigma$ invariant under complex conjugation and $T_X$, averaging a separable decomposition under conjugation and $T_X$ averages each factor projector independently with its conjugate, producing an all-real separable decomposition on cut $X$. By contrast, in the mixed biseparable cone $\sigma_A + \sigma_B + \sigma_C$, $T_A$ does not preserve separability across $B|AC$ or $C|AB$. Indeed, our all-real biseparable certificate (\texttt{decomposition\_012.json}, $2907$ rays) reaches $t \approx 0.044473$, whereas allowing complex-conjugate pairs of biproduct rays lowers the certified upper bound sharply to $t \approx 0.042805101800$.
+\end{remark}
+
+For arbitrary real symmetric $W$ without $T_X$-invariance, strict complex biproduct positivity can also be tested directly on three affine charts of $\CP^2$ (fixing a largest coordinate to $1$ and mapping the remaining two complex coordinates to $[-1,1]^4$), realifying $R + iS$ to the $18 \times 18$ real symmetric matrix $\bigl(\begin{smallmatrix} R & -S \\ S & R \end{smallmatrix}\bigr)$, and polarizing on the $16$ cube vertices (\texttt{src/complex\_charts.py}). For our main lower bounds in Section~\ref{sec:witnesses}, we use the even cleaner global symmetric-extension Gram-matrix certificates, which avoid spatial subdivision altogether.
+
+\section{Canonical Minima, Contact Uniqueness, and Non-Optimality}
+
+Because $P^{T_X} = P$ on all three cuts, Theorem~\ref{thm:real-reduction} applies to $P$.
+
+\paragraph{Projective polarization covers.}
+Every $[x] \in \RP^2$ has a representative with one coordinate $+1$ and the remaining two in $[-1,1]$, partitioning $\RP^2$ into three squares (split into six initial triangles in Python, or kept as three unsplit squares in the independent GMP C++ verifier \texttt{src/audit.cpp}). Fix a rational lower trial level $L = p/q$ and let $B(x, y)$ be the bilinear polarization of the contraction of $qN - 2520 p I_{27}$ on cut $X$ ($B(x,y) = B(y,x)$ is real symmetric $9 \times 9$). On any triangle with vertices $c_0, c_1, c_2$ and $x = \sum_i \lambda_i c_i$ ($\lambda_i \ge 0$, $\sum_i \lambda_i = 1$),
+\[
+ B(x, x) = \sum_{i,j} \lambda_i \lambda_j B(c_i, c_j).
+\]
+Hence if all six unordered polar matrices $B(c_i, c_j)$ ($0 \le i \le j \le 2$) are positive definite (certified by exact fraction-free Bareiss leading principal minors, Sylvester's criterion), then $B(x, x) \succ 0$ on the entire triangle. Otherwise bisect all three edges, clearing vertex denominators by doubling coordinates at each level, and recurse. Matching upper bounds $\varepsilon_X \le (h_X + 1)/10^{52}$ are certified by explicit $58$-digit integer vectors $(u,v) \in \Z^3 \times \Z^9$ in \texttt{certificates/canonical.json} via exact Rayleigh quotients $(u\otimes v)^T N (u\otimes v) / (2520 \|u\|^2 \|v\|^2)$. Both Python (triangle cover) and GMP C++ (10-pair square cover) independently verify all three $52$-digit brackets in Table~\ref{tab:canonical}.
+
+\paragraph{Contact isolation and dual curvature certification.}
+To prove uniqueness of the minimizing ray on each cut $X$, we designate a chart and a square box of side width $2 \times 10^{-32}$ containing the trial ray (\texttt{certificates/contacts.json}). Repeating the projective triangle cover at a rational level \emph{strictly above} the trial Rayleigh value while exempting only leaves whose vertices all lie inside the box proves strict positivity everywhere outside the box (leaf counts $(1639, 8, 108)$, $(1565, 4, 108)$, and $(1869, 6, 108)$ for $A, B, C$).
+
+Inside the isolating box, form the affine-chart $9 \times 9$ symmetric matrix $F(s, t; r) := N_X(x(s,t)) - 2520 r \|x(s,t)\|^2 I_9$ for $r \in [L_X, U_X]$, permute the designated coordinate \texttt{last} to index $8$, and partition $F = \bigl(\begin{smallmatrix} A & b \\ b^T & c \end{smallmatrix}\bigr)$ with $8 \times 8$ block $A$. We certify strict positive definiteness of $A$ and strict convexity of the scalar Schur complement $f(s, t; r) := c - b^T A^{-1} b$ across the entire box by \emph{two independent} directed-rounding dyadic interval algorithms (denominator $2^{140}$):
+\begin{enumerate}
+\item \emph{Taylor-jet Gaussian elimination} (\texttt{src/contact.py}): propagates degree-$2$ bivariate Taylor-jet intervals $(f, f_s, f_t, f_{ss}/2, f_{st}, f_{tt}/2)$ through all eight elimination pivots, verifying every pivot stays strictly positive.
+\item \emph{Midpoint-preconditioned Neumann inverse} (\texttt{src/schur\_bounds.py}): reconstructs $F$ and its derivatives directly from the $14$ triples, verifies $A_0 \succ 0$ at the midpoint and $\theta = \|I - A_0^{-1}A\|_\infty < 1$ across the box to enclose $A^{-1}$ with radius $\|A_0^{-1}\|_\infty \theta/(1-\theta)$, sets $v_{\mathrm{last}} = 1$, $v_I = -A^{-1} b$, and evaluates the implicit second derivative
+\[
+ f_{ij} = v^T F_{ij} v - 2 (F_i v)_I^T A^{-1} (F_j v)_I.
+\]
+\end{enumerate}
+Both methods certify $(f_{ss}, \det \nabla^2 f) > (5752, 66674260)$, $(12818, 137140928)$, and $(6490, 56060559)$ on cuts $A, B, C$, respectively.
+
+\begin{proof}[Proof of Theorem~\ref{thm:canonical}(2)--(3)]
+At $r = \varepsilon_X$, $F \succeq 0$ globally and any minimizing chart point must lie in the isolating box and satisfy $f = 0$. Since $f$ is strictly convex and nonnegative on the convex box, it has at most one zero (existence follows by compactness). Because $A \succ 0$, $\ker F(z_*)$ is one-dimensional. In the complex reduction $M_X(x+iy) = \|x\|^2 M_X(\hat{x}) + \|y\|^2 M_X(\hat{y})$, both nonzero real components of a minimizing complex $u$ must individually minimize on cut $X$, hence are proportional by real uniqueness; the corresponding second factor $v$ lies in the complexification of the one-dimensional real eigenspace. Since $\varepsilon_B < \varepsilon_A < \varepsilon_C$, only $B|AC$ contributes to the global contact set of $W_{\mathrm{can}}$, which is therefore a single projective ray.
+
+At the unique minimizer $z_*$ on $B|AC$, $f(z_*) = 0$, $\nabla f(z_*) = 0$, and strict Hessian positivity yields $f(z) \ge c_0 \|z - z_*\|^2$ ($c_0 > 0$) locally; because the $8$ pivots are bounded away from zero, the normalized smallest eigenvalue of $M_B(x)$ also obeys a quadratic lower bound near $x_*$. Choosing a real unit vector $h \perp x_*$ on $B$ and any real product unit state on $AC$, let $R$ be the resulting fully product rank-one projector. Then $R^{T_X} = R$ on every cut, $\|R_B(x)\| = O(\|z - z_*\|^2)$ near $x_*$, and $W_{\mathrm{can}}$ has a uniform strictly positive gap on the compact complement of the box on $B|AC$ and everywhere on $A|BC$ and $C|AB$. Hence for sufficiently small $\delta > 0$, $W_{\mathrm{can}} - \delta R$ remains biproduct-positive across all three cuts (by Theorem~\ref{thm:real-reduction}, since $(W_{\mathrm{can}} - \delta R)^{T_X} = W_{\mathrm{can}} - \delta R$) while preserving $\Tr((W_{\mathrm{can}} - \delta R)\rho) = -\varepsilon_B - \delta \Tr(R\rho) < 0$.
+
+For algebraicity, the system $f = f_s = f_t = 0$ defines $(z_*, \varepsilon_X)$ over the real closed field of real algebraic numbers (with nonsingular Jacobian, as $\partial_r f = -2520\|x\|^2\|v\|^2 < 0$ and $\nabla^2 f \succ 0$). For the bounded-degree height exclusions in Table~\ref{tab:heights}, any nonzero integer polynomial $p$ of degree $\le 5$ with a root in $[l,h] \subset [-1,1]$ and midpoint $r = (l+h)/2$, $m_i = \operatorname{round}(K r^i)$, $H = \max_i |p_i|$ satisfies $|\sum_i p_i m_i| \le H(\sum_i |m_i - Kr^i| + \frac{15}{2}K(h-l))$, placing $(p_0,\dots,p_5,\sum_i p_i m_i)$ in the lattice with rows $(e_i, m_i)$. Applying the exact unimodular basis changes in \texttt{certificates/algebraic.json} and comparing against the minimum squared Gram--Schmidt norm yields the inclusive height exclusions in Table~\ref{tab:heights}.
+\end{proof}
+
+\begin{table}[t]
+\centering
+\caption{Exact inclusive height lower bounds excluding any nonzero integer polynomial of degree $\le 5$ vanishing at the canonical eigenvalues $\varepsilon_X$ or the two affine local coordinate ratios.}
+\label{tab:heights}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Cut $X$ & Eigenvalue $\varepsilon_X$ & First local ratio & Second local ratio \\
+\midrule
+$A|BC$ & $44{,}698{,}522$ & $25{,}287$ & $32{,}667$ \\
+$B|AC$ & $37{,}755{,}907$ & $24{,}459$ & $27{,}752$ \\
+$C|AB$ & $43{,}035{,}548$ & $32{,}027$ & $23{,}041$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Complex Symmetric-Extension Witness Certificates}\label{sec:witnesses}
+
+To certify lower bounds on $t^*_{\mathrm{GME}}$ and $t^*_X$ without relying on real reduction or SDP solver tolerances, we construct exact integer Doherty--Parrilo--Spedalieri (DPS) symmetric-extension~\cite{DPS2004} Gram-matrix identities valid for \emph{all} complex biproduct states $\ket{u} \otimes \ket{v} \in \C^3 \otimes \C^9$.
+
+Fix a cut $X$ and copy number $m \in \{2, 3, 4\}$. Let $z_{\alpha a} := u_{i_1}\cdots u_{i_m} v_a$ be indexed by nondecreasing words $\alpha = (i_1 \le \dots \le i_m) \in \{0,1,2\}^m$ and $a \in \{0,\dots,8\}$ (dimension $9\binom{m+2}{2}$, i.e.\ $54, 90, 135$ for $m = 2, 3, 4$). Let $E$ repeat each unordered entry at every ordered word in $\{0,1,2\}^m$, and let $W_X$ denote $W$ reordered with party $X$ first. Setting $L(W) := E^T (I_{3^{m-1}} \otimes W_X) E$ gives the exact integer identity
+\begin{equation}\label{eq:dps-lift}
+ z^\dagger L(W) z = \|u\|^{2m-2} \bra{u \otimes v} W_X \ket{u \otimes v}.
+\end{equation}
+For each selected partial-transpose pattern $j$ (transposing $t_x$ qutrit copies and optionally conjugating $v$), let $z_j$ be the feature vector indexed by pairs of separately sorted words of lengths $(t_x, m - t_x)$ and $a < 9$, with complex conjugation on the transposed variables. The exact integer coordinate map $C_j$ maps $z z^\dagger \mapsto z_j z_j^\dagger$; its adjoint $C_j^*$ acts solely by integer index swaps and summation (no square-root multiplicities).
+
+Each witness certificate supplies an integer symmetric $W \in M_{27}(\Z)$ and integer symmetric matrices $G_j$ for each cut $X$ in the cone (patterns: $v$ and $x$ for $m=2$; adding $xv$ for $m=3$; adding $xx$ for $m=4$). The verifier reconstructs
+\begin{equation}\label{eq:dps-rem}
+ G_0 := L(W) - \sum_j C_j^*(G_j)
+\end{equation}
+in exact integer arithmetic and proves $G_0 \succ 0$ and every $G_j \succ 0$ via fraction-free Bareiss Sylvester minors (independently replayed in Python and \texttt{src/audit.cpp}). Consequently, for every complex $(u, v) \in \C^3 \times \C^9$,
+\[
+ \|u\|^{2m-2} \bra{u \otimes v} W_X \ket{u \otimes v} = z^\dagger G_0 z + \sum_j z_j^\dagger G_j z_j \ge 0.
+\]
+Checking $a := \Tr(WQ)/13 < 0$ and $b := \Tr(W)/27 > 0$ (verified in Lean~4 by \texttt{fourWitnessCrossings} for all four strongest witnesses) proves strict entanglement for all $0 \le t < -a/(b-a)$.
+
+For GME, the DPS hierarchy converges rapidly in exact certified integer arithmetic:
+\begin{itemize}
+\item $m = 2$ (\texttt{witness\_012.json}): $t^*_{\mathrm{GME}} \ge 0.042253577524$;
+\item $m = 3$ (\texttt{witness3\_012.json}): $t^*_{\mathrm{GME}} \ge 0.042802574999$;
+\item $m = 4$ (\texttt{witness4\_012.json}): $t^*_{\mathrm{GME}} \ge 0.042804673218$ ($> 17.98\, t_{\mathrm{can}}$).
+\end{itemize}
+For the three single cuts $A|BC$, $B|AC$, and $C|AB$, $m = 2$ certificates (\texttt{witness\_0/1/2.json}) already yield the lower bounds in Table~\ref{tab:thresholds} matching the upper bounds to $8$--$9$ decimal places.
+
+\section{Explicit Exact Rational Biseparable Decompositions}
+
+To certify upper bounds $t^*_K \le t_{\mathrm{UB}}$ with zero floating-point residual, we construct exact finite positive rational combinations of explicit integer (or Gaussian-integer) biproduct pure states summing identically to $\rho_{t_{\mathrm{UB}}}$.
+
+Each expanded ray record $(X, u, v, c, p)$ specifies a cut $X \in \{0,1,2\}$, an unnormalized integer vector $u \in \Z^3$ (real) or $u \in \Z^3 + i\Z^3$ (complex), an unnormalized vector $v \in \Z^9$ or $\Z^9 + i\Z^9$, a positive rational coefficient $c > 0$, and probability $p = c\|u\|^2\|v\|^2 > 0$. Complex rays appear in exact conjugate pairs $\frac{c}{2}\proj{z} + \frac{c}{2}\proj{\bar{z}} = c(aa^T + bb^T)$ where $z = u\otimes v = a + ib$, guaranteeing exact vanishing of the imaginary part.
+
+\paragraph{Exact integer residual repair.}
+Given candidate integer (or Gaussian-integer) trial atoms obtained from numerical pricing and least-squares polishing, let $R \in M_{27}(\Z)$ be the exact integer symmetric residual against $H_{s_0}$ at a common clearing scale. For the mixed three-cut cone, assign to each cut $X \in \{A, B, C\}$
+\[
+ R_X := 3(R + R^{T_X}) - (R + R^{T_A} + R^{T_B} + R^{T_C}).
+\]
+Because $R^T = R$, distinct partial transposes compose on $R$ to the third transpose ($R^{T_A T_B} = (R^T)^{T_C} = R^{T_C}$), so $R_X^{T_X} = R_X$ and $R_A + R_B + R_C = 6R$. (On a single cut $X$, $6R$ already satisfies $(6R)^{T_X} = 6R$.) Thus on cut $X$, each $9 \times 9$ block $R_{ij}$ is symmetric with $R_{ij} = R_{ji}$. Expanding $R_X$ over the nine unnormalized real qutrit projectors $\proj{e_i}$, $\proj{e_i \pm e_j}$ ($i < j$)—whose sum is $5I_3$—assigns $R_{ij}$ ($i < j$) to $e_i + e_j$, $R_{ii} - \sum_{j \ne i} R_{ij}$ to $e_i$, and $0$ to $e_i - e_j$. Adding $h I_9$ to each of the nine coefficient blocks for an integer $h$ exceeding every row's off-diagonal absolute sum minus its diagonal renders all nine blocks strictly diagonally dominant and positive definite, at an exact white-noise cost of $5h I_{27}$.
+
+Finally, each positive-definite integer $9 \times 9$ reserve block $K$ is decomposed into $9$ exact rational rank-one real projectors via fraction-free Schur elimination: starting with $A = K$, $d = 1$, at each step take pivot $p = A_{00} > 0$, emit column $v = A_{:,0}$ (padded with leading zeros) with weight $1/(dp)$, and update $A \gets (p A_{1:,1:} - A_{1:,0} A_{0,1:})/d$, $d \gets p$. By induction $K = \sum v v^T / (dp)$ identically.
+
+Applying this pipeline yields the exact upper endpoints and pure-ray counts in Table~\ref{tab:thresholds} (\texttt{pure\_012.json}, \texttt{pure\_0/1/2.json}, and gzipped ray lists \texttt{pure\_rays\_*.json.gz}). At the GME upper endpoint, the $498$ rays partition into $165$ ($A|BC$), $179$ ($B|AC$), and $154$ ($C|AB$), with exact rational traces summing to $1$ and exact entrywise equality $\sigma_A + \sigma_B + \sigma_C = \rho_{t_{\mathrm{UB}}}$ verified independently in Python, \texttt{src/audit.cpp}, and the Lean~4 kernel (\texttt{Qutrit.exactBiseparableMatrix}). Combining the certified GME upper bound $u < 0.042805101800 < 1/20$ with the single-cut lower bounds $t^*_B > 0.087425334636 > 1/20$ immediately proves Theorem~\ref{thm:thresholds}(3).
+
+\begin{remark}[Algebraicity and completeness of rational bracketing]
+By conjugate averaging, membership in the biseparable set lies in the $377$-dimensional affine space of trace-one real symmetric matrices, so Carath\'eodory's theorem bounds the number of conjugate-pair atoms by $378$, placing $t^*_{\mathrm{GME}}$ and $t^*_X$ in the field of real algebraic numbers via real closed field quantifier elimination. Because $I_{27}/27$ lies in the interior of the fully separable set, convex separation gives $s_* = \max\{-\Tr(WQ) : \Tr(W) = 1,\; W \text{ biproduct-positive on all cuts}\}$, and dovetailing the exact complex chart cover with rationalized primal repairs provides a complete procedure to narrow the rational bracket to any prescribed positive width.
+\end{remark}
+
+\section{Dimension Padding: Proof of Theorem~\ref{thm:padding}}
+
+Let $\Pi = \Pi_A \otimes \Pi_B \otimes \Pi_C$ be the orthogonal projector onto the $27$-dimensional core $U = \operatorname{span}\{\ket{0},\ket{1},\ket{2}\}^{\otimes 3} \subset \C^{d_A} \otimes \C^{d_B} \otimes \C^{d_C}$, with $D = d_A d_B d_C \ge 27$. In the shell construction of~\cite{Shi2026}, $\widetilde{P} = P + (I_D - \Pi)$ and $\widetilde{\rho} = (I_D - \widetilde{P})/13 = \rho \oplus 0_{D-27}$.
+
+For any unit biproduct state $\ket{\phi} = \ket{u} \otimes \ket{v}$ across cut $X$, its projection $\Pi \ket{\phi} = (\Pi_X \ket{u}) \otimes (\Pi_{\bar{X}} \ket{v})$ is an unnormalized biproduct vector in the core of squared norm $p := \|\Pi \ket{\phi}\|^2 \in [0, 1]$. Hence
+\[
+ \bra{\phi} \widetilde{P} \ket{\phi} = \bra{\Pi\phi} P \ket{\Pi\phi} + (1 - p) \ge p\varepsilon_X + (1 - p) \ge \varepsilon_X,
+\]
+with equality attained by any embedded core minimizer. Thus every $\varepsilon_X$ is invariant under padding. Since $\Tr(\widetilde{P} \widetilde{\rho}_t) = t \frac{D - 13}{D}$, the canonical crossing solves $t \frac{D - 13}{D} = \varepsilon_B$, giving $t_{\mathrm{can}}^{(D)} = \frac{D \varepsilon_B}{D - 13}$.
+
+For the exact separability and GME thresholds, consider $\widetilde{\rho}_t = (1-t)\widetilde{\rho} + t I_D / D$. Its core compression $\Pi \widetilde{\rho}_t \Pi$ has trace $c := 1 - t + \frac{27t}{D} > 0$ and normalized state
+\[
+ \frac{1}{c}\,\Pi \widetilde{\rho}_t \Pi = \rho_q, \qquad
+ q := \frac{27t}{D(1 - t) + 27t}.
+\]
+Because $\Pi = \Pi_A \otimes \Pi_B \otimes \Pi_C$ is a local filter, it preserves separability across every cut $X$ and hence also biseparability; therefore $\widetilde{\rho}_t \in \mathcal{S}_K^{(D)} \implies \rho_q \in \mathcal{S}_K^{(27)}$. Conversely, if $\rho_q \in \mathcal{S}_K^{(27)}$, then
+\[
+ \widetilde{\rho}_t = c\,(\rho_q \oplus 0_{D-27}) + \frac{t}{D}(I_D - \Pi)
+\]
+belongs to $\mathcal{S}_K^{(D)}$, because $I_D - \Pi$ is the sum of the $D - 27$ shell computational-basis fully product projectors. Solving $q = t_K^{*(27)}$ for $t$ yields the second identity in~\eqref{eq:padding}, with the underlying rational identities checked in Lean~4 (\texttt{paddingTrueFraction}, \texttt{paddedCanonicalRoot}). \qed
+
+\section{Verification Architecture and Open Questions}
+
+Every certificate in this work is sealed by SHA-256 digests (\texttt{certificates/SHA256SUMS}) and verified across three independent layers:
+\begin{enumerate}
+\item \textbf{Standalone Lean~4.36.0 (\texttt{lean/Qutrit/}, \texttt{lean/Audit.lean})}: $30$ exported theorems, zero \texttt{sorry}, zero warnings, zero \texttt{Classical.choice}, zero \texttt{ofReduceBool}. Formally proves the Table~I orthogonality and PPT invariance, projector idempotence/trace, real reduction and the $J_3 \otimes J_9$ counterexample, padding identities, Schur reconstruction, all four strongest witness trace crossings, and exact entrywise density-matrix equality for both the all-real ($2907$-ray) and tight complex ($498$-ray) biseparable decompositions.
+\item \textbf{Exact Python Replay (\texttt{tests/}, $36$ tests)}: Replays all $52$-digit canonical projective triangle covers, contact isolation boxes and both independent Schur-complement curvature bounds, lattice degree-$\le 5$ height exclusions, all complex DPS Gram-matrix identities (2-, 3-, and 4-copy), all explicit rational pure-ray transcripts, and byte-exact regeneration of the Lean data modules from the JSON certificates.
+\item \textbf{Independent GMP C++ Verifier (\texttt{src/audit.cpp})}: Reconstructs $N = 2520 P$ directly from the End Matter arrays of~\cite{Shi2026} and independently replays $10$-pair projective square covers for all three cuts, all complex DPS Gram certificates, and all four compact pure-plus-frame decompositions.
+\end{enumerate}
+
+While our two-sided bounds determine $t^*_{\mathrm{GME}}$ to $4.29 \times 10^{-7}$ and each single-cut threshold $t^*_X$ to $< 3.39 \times 10^{-9}$, determining the exact closed-form minimal polynomials of $\varepsilon_X$, $t^*_X$, and $t^*_{\mathrm{GME}}$—and constructing an exactly matching primal--dual optimal pair with zero gap—remains an intriguing open problem.
+
+\begin{thebibliography}{9}
+\bibitem{DemianowiczAugusiak2018}
+M.~Demianowicz and R.~Augusiak,
+\emph{From unextendible product bases to genuinely entangled subspaces},
+Phys.\ Rev.\ A \textbf{98} (2018), 012313.
+
+\bibitem{DPS2004}
+A.~C.~Doherty, P.~A.~Parrilo, and F.~M.~Spedalieri,
+\emph{Complete family of separability criteria},
+Phys.\ Rev.\ A \textbf{69} (2004), 022308, \texttt{arXiv:quant-ph/0308032}.
+
+\bibitem{JMG2011}
+B.~Jungnitsch, T.~Moroder, and O.~G\"uhne,
+\emph{Taming multiparticle entanglement},
+Phys.\ Rev.\ Lett.\ \textbf{106} (2011), 190502.
+
+\bibitem{Shi2026}
+F.~Shi, G.~Bai, X.~Zhang, Q.~Zhao, and L.~Li,
+\emph{A minimum-cardinality genuinely unextendible product basis in three qutrits},
+preprint, \texttt{arXiv:2608.12785v1} (2026).
+\end{thebibliography}
+
+\end{document}

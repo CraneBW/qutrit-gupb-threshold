@@ -1,0 +1,6 @@
+name = "qutrit"
+version = "0.1.0"
+defaultTargets = ["Qutrit"]
+
+[[lean_lib]]
+name = "Qutrit"
